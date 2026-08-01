@@ -1,2 +1,17 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Visual Studio is happiest with CRLF in its own files
+*.sln           text eol=crlf
+*.vcxproj       text eol=crlf
+*.filters       text eol=crlf
+*.config        text eol=crlf
+
+# Assets: never normalize, never diff. The .x meshes are multi-megabyte text files
+# and treating them as text makes every clone and diff painful.
+*.x             binary linguist-generated
+*.jpg           binary
+*.png           binary
+
+# Keep GitHub's language stats about the actual source
+assets/*        linguist-vendored

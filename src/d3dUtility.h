@@ -18,6 +18,10 @@
 
 namespace d3d
 {
+	// Points the process at the folder holding the .exe, so the "assets" folder the
+	// build stages there resolves however the game was launched.
+	void SetWorkingDirectoryToExe();
+
 	bool InitD3D(
 		HINSTANCE hInstance,       // [in] Application instance.
 		int width, int height,     // [in] Backbuffer dimensions.
