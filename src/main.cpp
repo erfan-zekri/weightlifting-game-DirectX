@@ -1,13 +1,15 @@
 //////////////////////////////////////////////////////////////////////////////////////////////////
-// 
-// File: xfile.cpp
-// 
-// Author: Frank Luna (C) All Rights Reserved
 //
-// System: AMD Athlon 1800+ XP, 512 DDR, Geforce 3, Windows XP, MSVC++ 7.0 
+// File: main.cpp
 //
-// Desc: Demonstrates how to load and render an XFile.
-//          
+// Desc: A weightlifting game in Direct3D 9. A character assembled from thirteen separate
+//       .x meshes is posed by a hand-built bone hierarchy, then animated for walking,
+//       running, a clean and jerk, and a deadlift.
+//
+// Started from the XFile mesh-loading sample in Frank Luna, "Introduction to 3D Game
+// Programming with DirectX 9.0" (C) Frank Luna, all rights reserved. The skeleton,
+// animation, camera and game logic are original work.
+//
 //////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "d3dUtility.h"
@@ -100,6 +102,13 @@ D3DXVECTOR3 pos[NUM_OF_MESH + 1] =
 void buildObjectWorldTransforms();
 void IDLE();
 
+// Meshes and textures are staged into an "assets" folder beside the executable by the
+// build. Routing every load through here keeps that layout in one place.
+static string AssetPath(const string& file)
+{
+	return "assets\\" + file;
+}
+
 //
 // Framework functions
 //
@@ -148,12 +157,12 @@ bool Setup()
 	IDirect3DTexture9* pers = 0;
 	D3DXCreateTextureFromFile(
 		Device,
-		"armor.jpg",
+		AssetPath("armor.jpg").c_str(),
 		&pers);
 	for (int j = 0; j < NUM_OF_MESH; j++)
 	{
 		hr[j] = D3DXLoadMeshFromX(
-			MeshNames[j].c_str(),
+			AssetPath(MeshNames[j]).c_str(),
 			D3DXMESH_MANAGED,
 			Device,
 			&adjBuffer[j],
@@ -164,7 +173,10 @@ bool Setup()
 
 		if (FAILED(hr[j]))
 		{
-			::MessageBox(0, "D3DXLoadMeshFromX() - FAILED", 0, 0);
+			string msg = "Failed to load " + AssetPath(MeshNames[j]) +
+				"\n\nRun the game from its build output folder, so that the "
+				"'assets' directory sits next to the executable.";
+			::MessageBox(0, msg.c_str(), "Weightlifting Game", MB_ICONERROR);
 			return false;
 		}
 
@@ -195,7 +207,7 @@ bool Setup()
 					if (j > 10) {
 						D3DXCreateTextureFromFile(
 							Device,
-							mtrls[i].pTextureFilename,
+							AssetPath(mtrls[i].pTextureFilename).c_str(),
 							&tex);
 						// save the loaded texture
 						Textures[j].push_back(tex);
@@ -229,11 +241,6 @@ bool Setup()
 
 		d3d::Release<ID3DXBuffer*>(adjBuffer[j]); // done w/ buffer
 
-	}
-	if (FAILED(hr))
-	{
-		::MessageBox(0, "OptimizeInplace() - FAILED", 0, 0);
-		return false;
 	}
 
 	//
@@ -308,12 +315,13 @@ void SetCamera() {
 }
 
 
-void ChangePosition(float speed) {
-	speed *= -1;
-	Body[0].pos.z += speed * cosf(theta);
-	Body[0].pos.x += speed * sinf(theta);
-
-
+// Speed is in world units per second. Scaling by dt keeps the character moving at the
+// same pace whatever the frame rate; the call sites below use the original per-frame
+// steps multiplied by the 60 FPS this was written against.
+void ChangePosition(float unitsPerSecond, float dt) {
+	float step = -unitsPerSecond * dt;
+	Body[0].pos.z += step * cosf(theta);
+	Body[0].pos.x += step * sinf(theta);
 }
 
 void Walk(bool up, float dt) {
@@ -372,7 +380,7 @@ void Walk(bool up, float dt) {
 				Body[10].xAngle = 0.0f;
 			}
 		}
-		ChangePosition(0.08);
+		ChangePosition(4.8f, dt);
 	}
 	else {
 		if (lastMove == 1 || lastMove == 0) {
@@ -416,7 +424,7 @@ void Walk(bool up, float dt) {
 				Body[9].xAngle = 0.0f;
 			}
 		}
-		ChangePosition(-0.05);
+		ChangePosition(-3.0f, dt);
 	}
 }
 
@@ -465,7 +473,7 @@ void Run(float dt) {
 			Body[10].xAngle = 0.0f;
 		}
 	}
-	ChangePosition(0.25);
+	ChangePosition(15.0f, dt);
 }
 
 
@@ -579,8 +587,8 @@ void BarbelLift(float dt, int &step, bool &animate, int type) {
 	if (step == 7 && Body[7].xAngle > 0.0f) {
 		Body[7].xAngle -= dt / 4;
 		Body[9].xAngle += dt / 4;
-		Body[0].pos.z -= 0.02f * cosf(theta);
-		Body[0].pos.x -= 0.02f * sinf(theta);
+		Body[0].pos.z -= 1.2f * dt * cosf(theta);
+		Body[0].pos.x -= 1.2f * dt * sinf(theta);
 	}
 	
 }
@@ -648,8 +656,9 @@ void HandleKeys(float dt) {
 	if (::GetAsyncKeyState(' ') & 0x8000f) {
 		if(barberStep!=6)
 			animate = true;
-		D3DXVECTOR3 diffrence( Body[0].toWorldXForm._41 - Body[12].toWorldXForm._41,0.0f, Body[0].toWorldXForm._41 - Body[12].toWorldXForm._41);
-		D3DXVECTOR3 diffrence2(Body[0].toWorldXForm._41 - Body[13].toWorldXForm._41, 0.0f, Body[0].toWorldXForm._41 - Body[13].toWorldXForm._41);
+		// Pick whichever barbell is closer on the floor plane (_41 is x, _43 is z).
+		D3DXVECTOR3 diffrence( Body[0].toWorldXForm._41 - Body[12].toWorldXForm._41, 0.0f, Body[0].toWorldXForm._43 - Body[12].toWorldXForm._43);
+		D3DXVECTOR3 diffrence2(Body[0].toWorldXForm._41 - Body[13].toWorldXForm._41, 0.0f, Body[0].toWorldXForm._43 - Body[13].toWorldXForm._43);
 		if (sqrtf(D3DXVec3Dot(&diffrence, &diffrence)) < sqrtf(D3DXVec3Dot(&diffrence2, &diffrence2))) {
 			BarbelLift(dt, barberStep, animate, 1);
 		}
@@ -832,16 +841,21 @@ int WINAPI WinMain(HINSTANCE hinstance,
 	PSTR cmdLine,
 	int showCmd)
 {
+	// Assets are staged next to the .exe, so anchor the working directory there rather
+	// than trusting whatever the caller happened to be in.
+	d3d::SetWorkingDirectoryToExe();
+
 	if (!d3d::InitD3D(hinstance,
 		Width, Height, true, D3DDEVTYPE_HAL, &Device))
 	{
-		::MessageBox(0, "InitD3D() - FAILED", 0, 0);
+		::MessageBox(0, "Could not create a Direct3D 9 device.\n\nThis game needs a GPU "
+			"with Direct3D 9 support and up to date graphics drivers.",
+			"Weightlifting Game", MB_ICONERROR);
 		return 0;
 	}
 
 	if (!Setup())
 	{
-		::MessageBox(0, "Setup() - FAILED", 0, 0);
 		return 0;
 	}
 
