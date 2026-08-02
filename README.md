@@ -1,11 +1,3 @@
-<!--
-  Add a screenshot once you have one:
-    1. Run the game, press PrintScreen (or Win+Shift+S), save as docs/screenshot.png
-    2. Paste this line under the badges below:
-         ![The gym scene](docs/screenshot.png)
-  A screenshot is by far the highest-value addition to this page.
--->
-
 # Weightlifting Game
 
 A third-person weightlifting game written from scratch in **C++ and Direct3D 9**, for a
@@ -15,8 +7,13 @@ by a hand-written bone hierarchy, and every stride, curl and overhead jerk is ke
 code as rotations about that skeleton.
 
 [![build](https://github.com/erfan-zekri/weightlifting-game-DirectX/actions/workflows/build.yml/badge.svg)](https://github.com/erfan-zekri/weightlifting-game-DirectX/actions/workflows/build.yml)
-[![platform](https://img.shields.io/badge/platform-Windows-blue)](#requirements)
+[![platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20via%20Wine-blue)](#running-on-windows)
 [![API](https://img.shields.io/badge/graphics-Direct3D%209-green)](#how-it-works)
+
+![The lifter in the gym](docs/screenshot.png)
+
+*Captured on Linux under Wine with software rendering (llvmpipe), which is why it looks
+flat — on Windows with a real GPU the lighting and filtering are cleaner.*
 
 ---
 
@@ -64,9 +61,11 @@ bends to the bar, and stands up with it — but only if you are close enough (wi
 world units), otherwise the animation resets and you need to step nearer. Once the bar is
 in hand, holding `Space` reps it, `T` drives it overhead, and `F` puts it down.
 
-## Requirements
+## Running on Windows
 
-- **Windows** (7 or later) with a Direct3D 9 capable GPU
+### What you need
+
+- **Windows** 7 or later, with a Direct3D 9 capable GPU
 - **Visual Studio 2015 or newer**, with the *Desktop development with C++* workload
 
 That is the whole list. In particular you do **not** need the legacy DirectX SDK
@@ -75,9 +74,7 @@ That is the whole list. In particular you do **not** need the legacy DirectX SDK
 package, which Visual Studio restores for you. This avoids the notorious S1023 installer
 error and keeps the repository buildable on a clean machine.
 
-## Build and run
-
-### Visual Studio
+### From Visual Studio
 
 1. Open `WeightliftingGame.sln`.
 2. Press **F5**.
@@ -85,7 +82,7 @@ error and keeps the repository buildable on a clean machine.
 That is it. NuGet restores D3DX9 on the first build, the meshes and textures are copied
 next to the executable, and the debugger's working directory is already pointed there.
 
-### Command line
+### From the command line
 
 ```bat
 nuget restore WeightliftingGame.sln
@@ -93,9 +90,64 @@ msbuild WeightliftingGame.sln /p:Configuration=Release /p:Platform=x64 /m
 build\x64\Release\WeightliftingGame.exe
 ```
 
-All four configurations (`Debug`/`Release` × `x86`/`x64`) build and are covered by CI.
-Output lands in `build\<platform>\<configuration>\`, with an `assets\` folder beside the
-executable — copy that whole folder to move the game somewhere else.
+All four configurations (`Debug`/`Release` × `x86`/`x64`) build, and CI covers every one
+of them. Output lands in `build\<platform>\<configuration>\` with an `assets\` folder
+beside the executable — copy that whole folder if you move the game somewhere else.
+
+## Running on Ubuntu
+
+The game is Windows software, but it builds *and* runs on Ubuntu end to end. This is not
+theoretical — the screenshot above was captured this way. You cross-compile with
+mingw-w64 and run the result under Wine.
+
+### What you need (all from apt)
+
+```bash
+sudo apt install g++-mingw-w64-x86-64 binutils-mingw-w64-x86-64 wine64
+```
+
+No NuGet and no Windows machine are involved. mingw-w64 ships its own D3DX9 headers *and*
+a `libd3dx9_43.a` import library, so the whole dependency chain comes from `apt`.
+
+### Build
+
+```bash
+cd weightlifting-game-DirectX
+
+x86_64-w64-mingw32-g++ -std=c++14 -O2 -mwindows -static -Isrc \
+  src/main.cpp src/d3dUtility.cpp \
+  -o WeightliftingGame.exe -ld3d9 -ld3dx9_43 -lwinmm
+```
+
+`-static` folds in the libgcc and libstdc++ runtimes so the executable needs no extra
+DLLs. Building at the repository root puts the binary next to `assets/`, which is exactly
+where it wants to be.
+
+### Run
+
+```bash
+wine WeightliftingGame.exe
+```
+
+Two things to expect on the first launch:
+
+- Wine offers to download **Mono** and **Gecko**. Click **Cancel** on both — this game
+  needs neither. To skip the prompts entirely:
+  `WINEDLLOVERRIDES="mscoree,mshtml=" wine WeightliftingGame.exe`
+- Wine builds its prefix on first run, then the game spends a few seconds loading roughly
+  60 MB of meshes before the window appears.
+
+### Why it works
+
+Wine covers everything this game asks for. `wined3d` implements the Direct3D 9
+fixed-function pipeline, which is the oldest and most thoroughly exercised path in it, and
+Wine's own `d3dx9_43` provides `D3DXLoadMeshFromX` and `D3DXCreateTextureFromFile`. There
+are no shaders, no DirectInput and no audio to get in the way — input is plain
+`GetAsyncKeyState`.
+
+Performance depends entirely on your GPU drivers. With working Mesa acceleration it runs
+comfortably; falling back to software rendering (llvmpipe) works but is slow and flat, as
+the screenshot above shows.
 
 ## Project layout
 
@@ -166,7 +218,10 @@ Honest notes for anyone reading the source:
   varies with refresh rate.
 - The whole scene is redrawn with no culling or batching. At this scene size it does not
   matter, but it would not scale.
-- There is no collision, so you can walk through the gym walls.
+- There is no collision, so you can walk straight out through the gym walls — and the
+  camera happily follows you into the void.
+- The lifter's legs sink below the floor plane at the default pose; the meshes were placed
+  by eye and the offsets were never reconciled against the room.
 - Variable naming is inconsistent and mixes languages (`BAZOO` is *bāzu*, Persian for
   "arm"). It has been left as-is rather than rewritten after the fact.
 
